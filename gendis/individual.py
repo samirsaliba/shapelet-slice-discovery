@@ -1,10 +1,5 @@
 import array
 import uuid
-import random
-
-# Set a seed for reproducibility
-SEED = 633458965612378623578
-rng = random.Random(SEED)  # Create a random generator with a fixed seed
 
 
 class Shapelet(array.array):
@@ -65,8 +60,7 @@ class ShapeletIndividual(list):
         self.subgroup = None
         self.subgroup_size = 1
         self.info = None
-        # Generate reproducible UUID based on the seeded random generator
-        self.__uuid = uuid.UUID(int=rng.getrandbits(128))
+        self.__uuid = uuid.uuid4()
         self.__uuid_history = []
         self.__op_history = []
 
@@ -90,8 +84,7 @@ class ShapeletIndividual(list):
     def reset(self):
         self.valid = False
         self.__uuid_history.append(self.__uuid)
-        # Generate a new reproducible UUID each time reset is called
-        self.__uuid = uuid.UUID(int=rng.getrandbits(128))
+        self.__uuid = uuid.uuid4()
         self.subgroup = None
         del self.fitness.values
 

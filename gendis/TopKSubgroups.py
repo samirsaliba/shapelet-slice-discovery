@@ -76,11 +76,13 @@ class TopKSubgroups:
         weights = np.power([self.coverage_alpha], coverage)
 
         if self.subgroups is None:
-            pop_star = pop
+            pop_star = list(pop)
             self.ids = []
             self.coverage = np.array([])
         else:
-            pop_star = self.subgroups + pop
+            pop_star = list(self.subgroups) + list(pop)
+
+        pop_star = [ind for ind in pop_star if np.sum(ind.subgroup) > 0]
 
         best = copy.deepcopy(max(pop_star, key=lambda ind: ind.fitness.values[0]))
         best.coverage_weight = 1.0
@@ -130,11 +132,15 @@ class TopKSubgroups:
                 logging.info("No more unique individuals to add to top-k.")
                 break
 
+        if len(new_top_k) == self.k:
+            coverage[new_top_k[-1].subgroup] += 1
+
         if not np.array_equal(coverage, self.coverage):
             self.last_update = it
 
         self.subgroups = new_top_k
         self.ids = new_ids
+        self.coverage = coverage
         self.compile_stats(it)
 
     def compile_stats(self, it):

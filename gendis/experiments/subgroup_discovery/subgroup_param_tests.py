@@ -16,7 +16,6 @@ from gendis.mutation import (
     mask_shapelet,
     replace_shapelet,
     slide_shapelet,
-    smooth_shapelet,
 )
 
 from gendis.genetic import GeneticExtractor
@@ -128,7 +127,6 @@ def main():
         "pop_restarts": 3,
         "min_len": 15,
         "max_len": 40,
-        "n_jobs": 1,  # multiprocessing.cpu_count() - 3,
         "cache_size": CACHE_SIZE,
         "verbose": False,
     }

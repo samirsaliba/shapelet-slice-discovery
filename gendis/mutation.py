@@ -1,39 +1,6 @@
 import numpy as np
 from .initialization import random_shapelet
 from .individual import Shapelet
-import torch
-from torch.nn import functional as F
-
-
-def smooth_shapelet(individual, np_random, device="cuda", **kwargs):
-    """Smooth a random shapelet using PyTorch"""
-    # Choose a random shapelet in the individual
-    rand_shapelet = np_random.integers(len(individual))
-    shap = individual[rand_shapelet]
-
-    # Convert the shapelet to a PyTorch tensor
-    shap_torch = torch.tensor(shap, dtype=torch.float32, device=device).view(1, 1, -1)
-
-    # Define a smoothing kernel (moving average) and apply convolution
-    window = 5
-    kernel = torch.ones(1, 1, window, device=device) / window
-
-    # Apply 1D convolution to compute the moving average
-    shap_smoothed = F.conv1d(shap_torch, kernel, padding=0).squeeze()
-
-    # Adjust the smoothed shapelet length to match the original by padding at the end
-    if shap_smoothed.size(0) < shap_torch.size(2):
-        fill_value = shap_smoothed[-1].item()
-        padding_size = shap_torch.size(2) - shap_smoothed.size(0)
-        shap_smoothed = torch.cat(
-            [shap_smoothed, torch.full((padding_size,), fill_value, device=device)]
-        )
-
-    new_shap = Shapelet(shap_smoothed.cpu().numpy(), index=shap.index, start=shap.start)
-    individual[rand_shapelet] = new_shap
-    individual[rand_shapelet].register_op("smooth")
-
-    return individual
 
 
 def remove_shapelet(individual, np_random, remove_last=False):
@@ -62,7 +29,7 @@ def mask_shapelet(individual, min_len, np_random, **kwargs):
         rand_end = np_random.integers(rand_start + min_len, len_shap)
         shap = individual[rand_shapelet]
         masked_series = Shapelet(
-            shap[rand_start:rand_end], index=shap.index, start=rand_start
+            shap[rand_start:rand_end], index=shap.index, start=shap.start + rand_start
         )
 
         individual[rand_shapelet] = masked_series

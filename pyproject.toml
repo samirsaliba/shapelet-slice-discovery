@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shapelet-slice-discovery"
+version = "0.3.0.dev0"
+description = "Evolutionary search for time-series slices whose numeric target is shifted."
+readme = "README.md"
+requires-python = ">=3.12"
+license-files = ["LICENSE"]
+authors = [{ name = "Samir Saliba Jr", email = "samirtsj@gmail.com" }]
+dependencies = [
+  "numpy",
+  "pandas",
+  "deap",
+  "torch",
+  "matplotlib",
+  "seaborn",
+]
+
+[project.urls]
+Homepage = "https://github.com/samirsaliba/shapelet-slice-discovery"
+
+[tool.setuptools]
+packages = ["gendis"]

@@ -4,7 +4,6 @@ import os
 from os.path import basename, join, splitext
 import pandas as pd
 
-from gendis.processing import preprocess_input
 from gendis.evaluation import (
     class_predominance,
     evaluate_subgroup,
@@ -72,8 +71,6 @@ def main():
     ).values
     y = df["error"]
 
-    X_input, y_input = preprocess_input(X, y)
-
     gendis = GeneticExtractor.load(model_path)
     logging.info("Loaded trained model")
 
@@ -104,7 +101,7 @@ def main():
 
     for i, individual in enumerate(gendis.top_k.subgroups):
         distances, subgroup = gendis.transform(
-            X_input, shapelets=individual, thresholds=individual.thresholds
+            X, shapelets=individual, thresholds=individual.thresholds
         )
 
         distance_metrics = summarize_shapelet_distances(
