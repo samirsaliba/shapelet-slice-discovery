@@ -1,10 +1,11 @@
 import copy
-from dtaidistance.preprocessing import differencing
 import numpy as np
 import pandas as pd
 
 
 def preprocess_input(X, y):
+    from dtaidistance.preprocessing import differencing
+
     _X = copy.deepcopy(X)
     if isinstance(_X, pd.DataFrame):
         _X = _X.values

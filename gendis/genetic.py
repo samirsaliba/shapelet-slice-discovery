@@ -6,32 +6,24 @@ import numpy as np
 import pandas as pd
 import pickle
 import random
-from sklearn.base import BaseEstimator, TransformerMixin
 import time
 import torch
-import torch.multiprocessing as mp
-import warnings
-
-# Ensure 'spawn' start method for compatibility, especially on some systems
-mp.set_start_method("spawn", force=True)
-
-warnings.filterwarnings("ignore")
 
 from .LRUCache import LRUCache
 
-from .crossover import point_crossover
 from .mutation import (
     random_shapelet,
     add_shapelet,
+    mask_shapelet,
     replace_shapelet,
-    smooth_shapelet,
+    slide_shapelet,
 )
 from .individual import ShapeletIndividual
 from .shapelets_distances import calculate_shapelet_dist_matrix
 from .SubgroupSearch import SubgroupSearch
 
 
-class GeneticExtractor(BaseEstimator, TransformerMixin):
+class GeneticExtractor:
     """Feature selection with genetic algorithm.
 
     Parameters
@@ -53,10 +45,9 @@ class GeneticExtractor(BaseEstimator, TransformerMixin):
         min_len=0.1,
         max_len=0.2,
         init_ops=[random_shapelet],
-        cx_ops=[point_crossover],
-        mut_ops=[add_shapelet, smooth_shapelet],
+        cx_ops=[],
+        mut_ops=[add_shapelet, mask_shapelet, replace_shapelet, slide_shapelet],
         cache_size=8192,
-        n_jobs=1,
         verbose=False,
         random_seed=None,
         log_each_it=10,
@@ -88,7 +79,6 @@ class GeneticExtractor(BaseEstimator, TransformerMixin):
         self.cx_ops = cx_ops
         self.mut_ops = mut_ops
         self.cache_size = cache_size
-        self.n_jobs = n_jobs
         self.verbose = verbose
         self.random_seed = random_seed
         self.np_random = np.random.default_rng(random_seed)
@@ -142,17 +132,10 @@ class GeneticExtractor(BaseEstimator, TransformerMixin):
             mut_op = self.np_random.choice(self.mut_ops)
 
             if (
-                mut_op.__name__ == "add_shapelet" and len(clone) >= self.max_shaps
-            ) or clone.subgroup_size == 1:
-                mut_op = replace_shapelet
-
-            elif len(clone) > 1 and mut_op.__name__ in [
-                "mask_shapelet",
-                "smooth_shapelet",
-                "slide_shapelet",
-            ]:
-                # These operations are not safe for individuals with > 1 shapelet
-                # As they can cause invalid individuals (coverage == 0)
+                self.max_shaps is not None
+                and mut_op is add_shapelet
+                and len(clone) >= self.max_shaps
+            ):
                 mut_op = replace_shapelet
 
             ind = mut_op(
@@ -226,19 +209,14 @@ class GeneticExtractor(BaseEstimator, TransformerMixin):
         self.cache = LRUCache(self.cache_size)
         self.history = []
 
-        creator.create("FitnessMax", base.Fitness, weights=[1.0])
-        creator.create("Individual", ShapeletIndividual, fitness=creator.FitnessMax)
+        if not hasattr(creator, "FitnessMax"):
+            creator.create("FitnessMax", base.Fitness, weights=[1.0])
+        if not hasattr(creator, "Individual"):
+            creator.create("Individual", ShapeletIndividual, fitness=creator.FitnessMax)
 
         # Register all operations in the toolbox
         toolbox = base.Toolbox()
-
-        if self.n_jobs > 1:
-            pool = mp.Pool(self.n_jobs)
-            torch.multiprocessing.set_sharing_strategy("file_system")
-            toolbox.register("map", pool.map)
-
-        else:
-            toolbox.register("map", map)
+        toolbox.register("map", map)
 
         toolbox.register("create", self._create_individual)
         toolbox.register(
@@ -370,6 +348,8 @@ class GeneticExtractor(BaseEstimator, TransformerMixin):
         if return_positions:
             data = np.hstack((D, L))
             cols += [f"L_{i}" for i in range(L.shape[1])]
+        else:
+            data = D
 
         data = np.hstack((data, subgroup.reshape(-1, 1)))
         cols.append("in_subgroup")
