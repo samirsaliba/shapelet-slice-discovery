@@ -27,7 +27,6 @@ from .visualization import (
 )
 
 
-# Small enough to finish in a few seconds. Matches the planted-pattern recovery test.
 _EXAMPLE_SEARCH = {
     "k": 2,
     "population_size": 16,
@@ -38,11 +37,31 @@ _EXAMPLE_SEARCH = {
 }
 
 
+_SEARCH_FLAGS = (
+    "--k",
+    "--beta",
+    "--coverage-alpha",
+    "--population-size",
+    "--iterations",
+    "--min-len",
+    "--max-len",
+    "--max-shaps",
+    "--seed",
+)
+
+
+def _explicit_search_flags(argv):
+    found = []
+    for token in argv:
+        name = token.split("=", 1)[0]
+        if name in _SEARCH_FLAGS:
+            found.append(name)
+    return found
+
+
 def main(argv=None):
     args = _parse_args(argv)
     if args.example:
-        for name, value in _EXAMPLE_SEARCH.items():
-            setattr(args, name, value)
         with tempfile.TemporaryDirectory(prefix="gendis-example-") as directory:
             path = join(directory, "example.csv")
             _example_frame().to_csv(path, index=False)
@@ -306,6 +325,15 @@ def _parse_args(argv=None):
         parser.error("pass a series CSV or --example, not both")
     if not args.example and not args.input_file_path:
         parser.error("pass a series CSV or --example")
+    if args.example:
+        tokens = sys.argv[1:] if argv is None else argv
+        explicit = _explicit_search_flags(tokens)
+        if explicit:
+            parser.error(
+                "--example does not take search flags: " + ", ".join(explicit)
+            )
+        for name, value in _EXAMPLE_SEARCH.items():
+            setattr(args, name, value)
     return args
 
 

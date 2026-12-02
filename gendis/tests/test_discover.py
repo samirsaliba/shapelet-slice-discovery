@@ -1,14 +1,19 @@
 import math
 import unittest
+from io import StringIO
+from contextlib import redirect_stderr
 
 import numpy as np
+import pandas as pd
 import torch
 
 from gendis.discover import discover
-from gendis.individual import Shapelet
-from gendis.mutation import mask_shapelet
+from gendis.evaluation import summarize_jaccard_matrix, summarize_shapelet_distances
+from gendis.individual import Shapelet, ShapeletIndividual
+from gendis.mutation import add_shapelet, mask_shapelet
 from gendis.shapelets_distances import calculate_shapelet_dist_matrix
 from gendis.SubgroupSearch import SubgroupSearch
+from gendis.__main__ import main
 
 
 def _search():
@@ -25,7 +30,7 @@ class DiscoverTests(unittest.TestCase):
         row, start, length = 2, 5, 4
         shapelet = Shapelet(series[row, start : start + length].tolist(), index=row, start=start)
         distances, locations = calculate_shapelet_dist_matrix(
-            torch.tensor(series), [shapelet], device="cpu"
+            torch.tensor(series), [shapelet], device="cpu", with_locations=True
         )
         self.assertAlmostEqual(float(distances[row, 0]), 0.0, places=5)
         self.assertEqual(locations[row, 0], start)
@@ -128,6 +133,46 @@ class DiscoverTests(unittest.TestCase):
                 for shap in best
             )
         )
+
+    def test_add_shapelet_on_empty_slice_does_not_raise(self):
+        individual = ShapeletIndividual(
+            [Shapelet([0.0, 1.0, 0.0], index=0, start=0)]
+        )
+        individual.subgroup = np.zeros(8, dtype=bool)
+        X = np.ones((8, 20))
+        added = add_shapelet(X, individual, min_len=2, max_len=5, np_random=np.random.default_rng(0))
+        self.assertEqual(len(added), 2)
+
+    def test_distance_summary_allows_empty_outside(self):
+        frame = pd.DataFrame({"D_0": [1.0, 2.0, 3.0]})
+        summary = summarize_shapelet_distances(frame, np.ones(3, dtype=bool))
+        self.assertIsNone(summary["D_0"]["outside"])
+        self.assertEqual(summary["D_0"]["subgroup"]["min"], 1.0)
+
+    def test_jaccard_summary_allows_one_slice(self):
+        summary = summarize_jaccard_matrix(pd.DataFrame([[1.0]]))
+        self.assertEqual(summary, {"mean": None, "std": None, "min": None})
+
+    def test_second_fit_accepts_a_shorter_series_count(self):
+        rng = np.random.default_rng(0)
+        X = rng.normal(size=(12, 30))
+        y = rng.normal(size=12)
+        result = discover(X, y, k=2, population_size=4, iterations=1, seed=1)
+        result.extractor.fit(rng.normal(size=(7, 30)), rng.normal(size=7))
+        self.assertEqual(len(result.extractor.top_k.coverage), 7)
+
+    def test_equal_length_fractions_are_rejected(self):
+        X = np.ones((8, 20))
+        y = np.zeros(8)
+        with self.assertRaises(ValueError) as caught:
+            discover(X, y, min_len=0.25, max_len=0.25, population_size=2, iterations=1, k=1)
+        self.assertIn("series length 20", str(caught.exception))
+
+    def test_example_rejects_search_flags(self):
+        with redirect_stderr(StringIO()):
+            with self.assertRaises(SystemExit) as caught:
+                main(["--example", "--k", "1"])
+        self.assertEqual(caught.exception.code, 2)
 
 
 if __name__ == "__main__":

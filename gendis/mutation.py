@@ -78,8 +78,13 @@ def add_shapelet(X, individual, min_len, max_len, np_random):
         )
         return individual
 
-    if individual.subgroup is not None:
-        index = np_random.choice(np.where(individual.subgroup)[0])
+    covered = (
+        np.where(individual.subgroup)[0] if individual.subgroup is not None else None
+    )
+    if covered is not None and len(covered) > 0:
+        index = np_random.choice(covered)
+    elif individual.subgroup is not None:
+        index = np_random.integers(len(individual.subgroup))
     else:
         index = individual[-1].index
 

@@ -33,7 +33,7 @@ def plot_target_histogram_overall(df, target_col="error", bins=20, ymax=None, **
         bins=bins,
         histtype="bar",
         alpha=0.7,
-        range=(0, 1),
+        
         **kwargs,
     )
     mean_val = np.mean(df[target_col])
@@ -60,7 +60,7 @@ def plot_target_histogram(
 
     # Plot histogram with histtype="bar"
     plt.hist(
-        data, bins=bins, histtype="bar", label=labels, alpha=0.7, range=(0, 1), **kwargs
+        data, bins=bins, histtype="bar", label=labels, alpha=0.7, **kwargs
     )
 
     plt.axvline(
@@ -92,7 +92,6 @@ def _plot_single_batch(
         histtype="bar",
         label=batch_labels,
         alpha=0.7,
-        range=(0, 1),
         **kwargs,
     )
     plt.legend(loc="upper right")

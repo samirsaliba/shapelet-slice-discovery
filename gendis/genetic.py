@@ -205,6 +205,25 @@ class GeneticExtractor:
         series_len = X.shape[1]
         self._min_len_int = math.floor(self.min_len * series_len)
         self._max_len_int = math.floor(self.max_len * series_len)
+        if (
+            self._min_len_int < 1
+            or self._max_len_int <= self._min_len_int
+            or self._max_len_int >= series_len
+        ):
+            raise ValueError(
+                f"shapelet length range is empty for series length {series_len}: "
+                f"floor({self.min_len}*{series_len})={self._min_len_int}, "
+                f"floor({self.max_len}*{series_len})={self._max_len_int}"
+            )
+
+        self.top_k.subgroups = None
+        self.top_k.coverage = None
+        self.top_k.ids = None
+        self.top_k.last_update = 1
+        self.top_k.stats_history = []
+        self.subgroup_search.cache.cache.clear()
+        self.pop_restart_counter = 0
+        self.should_restart_pop = False
 
         self.cache = LRUCache(self.cache_size)
         self.history = []
@@ -339,7 +358,11 @@ class GeneticExtractor:
         logging.info(f"using torch:{device}")
 
         D, L = calculate_shapelet_dist_matrix(
-            X_tensor, shapelets, cache=None, device=device
+            X_tensor,
+            shapelets,
+            cache=None,
+            device=device,
+            with_locations=return_positions,
         )
 
         subgroup = self.subgroup_search.transform(D, thresholds)

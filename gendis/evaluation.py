@@ -151,6 +151,9 @@ def summarize_shapelet_distances(distances, subgroup):
 
         for label, mask in [("subgroup", inside_mask), ("outside", ~inside_mask)]:
             values = distances.loc[mask, col].values
+            if len(values) == 0:
+                stats[label] = None
+                continue
 
             stats[label] = {
                 "min": float(np.min(values)),
@@ -197,6 +200,8 @@ def compute_jaccard_matrix(index_sets):
 
 def summarize_jaccard_matrix(jaccard_df):
     n = jaccard_df.shape[0]
+    if n < 2:
+        return {"mean": None, "std": None, "min": None}
     mask = ~np.eye(n, dtype=bool)  # exclude diagonal
     vals = jaccard_df.values[mask]
     return {"mean": vals.mean(), "std": vals.std(), "min": vals.min()}

@@ -1,50 +1,39 @@
 import torch
 
 
-def calculate_shapelet_dist_matrix(X, shapelets, cache=None, device="cuda"):
-    """
-    Calculate the distance matrix for a set of shapelets using PyTorch for GPU acceleration.
-
-    Parameters:
-    X (torch.Tensor): Time series data (2D tensor where rows are instances and columns are time steps)
-    shapelets (list of Shapelet): List of shapelets to calculate distances against
-    cache (dict): Optional cache to store previously computed distances
-    device (str): 'cuda' for GPU or 'cpu' for CPU calculations
-
-    Returns:
-    (D (np.ndarray): Distances matrix, L (np.ndarray): Locations matrix)
-    """
-    # Move data to torch tensors
-    torch.multiprocessing.set_sharing_strategy("file_system")
-
+def calculate_shapelet_dist_matrix(
+    X, shapelets, cache=None, device="cuda", with_locations=False
+):
     D = torch.full((len(X), len(shapelets)), -1.0, device=device)
-    L = torch.full((len(X), len(shapelets)), -1.0, device=device)
+    L = (
+        torch.full((len(X), len(shapelets)), -1.0, device=device)
+        if with_locations
+        else None
+    )
 
     for shap_ix, shap in enumerate(shapelets):
-        # Move the shapelet to a tensor
         shap_torch = torch.tensor(shap, dtype=torch.float32, device=device)
         shap_len = len(shap)
 
-        # Check cache
-        cache_val = None
-        if cache is not None:
-            cache_val = cache.get(shap.id)
-
+        cache_val = cache.get(shap.id) if cache is not None and not with_locations else None
         if cache_val is not None:
-            d, l = cache_val
+            d = cache_val
+            l = None
         else:
-            # Calculate distances and positions for each row in X
             d, l = sliding_window_dist(
                 X, shap_torch, shap_len, norm="l2", offset_align=True
             )
-
-            if cache is not None:
-                cache.set(shap.id, (d.cpu(), l.cpu()))
+            if cache is not None and not with_locations:
+                cache.set(shap.id, d.detach().cpu())
 
         D[:, shap_ix] = d
-        L[:, shap_ix] = l
+        if with_locations:
+            L[:, shap_ix] = l
 
-    return D.cpu().numpy(), L.cpu().numpy()
+    distances = D.cpu().numpy()
+    if not with_locations:
+        return distances, None
+    return distances, L.cpu().numpy()
 
 
 def sliding_window_dist(X, shap, shap_len, norm="l1", offset_align=True):

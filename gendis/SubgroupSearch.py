@@ -58,32 +58,16 @@ class SubgroupSearch:
         """
         return distances <= threshold
 
-    def compute_fitness_for_shapelet(self, dists, y, threshold):
-        """
-        Compute the fitness for a single shapelet based on its threshold.
-
-        Parameters
-        ----------
-        dists : array-like
-            Distance matrix column.
-        y : array-like
-            Target variable.
-        threshold : float
-            The threshold used for filtering the subgroup.
-
-        Returns
-        -------
-        fitness : float
-            The fitness value for the shapelet and threshold.
-        """
-        # Filter the subgroup using the threshold for this shapelet
+    def compute_fitness_for_shapelet(
+        self, dists, y, threshold, population_median, population_mean
+    ):
         subgroup = self.get_threshold_filter(dists, threshold)
         subgroup_y = y[subgroup]
-
-        # Compute the fitness (e.g., based on distribution delta and size factor)
-        distribution_delta = self.distance_function(subgroup_y, y)
+        if self.distance_function is SubgroupSearch.mean_shift:
+            distribution_delta = abs(np.mean(subgroup_y) - population_mean)
+        else:
+            distribution_delta = self.distance_function(subgroup_y, y)
         sizeW = self.subgroup_size_factor(len(subgroup_y), len(y))
-        population_median = np.median(dists)
         if population_median == 0:
             shap_distance_factor = 0.0
         else:
@@ -103,11 +87,14 @@ class SubgroupSearch:
                 return cache_threshold
 
         percentiles = np.percentile(distances, np.arange(0, 100))
-
-        fitness_func = lambda threshold: self.compute_fitness_for_shapelet(
-            distances, y, threshold
-        )
-        fitnesses = list(map(fitness_func, percentiles))
+        population_median = np.median(distances)
+        population_mean = np.mean(y)
+        fitnesses = [
+            self.compute_fitness_for_shapelet(
+                distances, y, threshold, population_median, population_mean
+            )
+            for threshold in percentiles
+        ]
         index, fitness = max(enumerate(fitnesses), key=itemgetter(1))
         best_threshold = percentiles[index]
 
